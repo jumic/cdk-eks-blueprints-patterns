@@ -10,6 +10,7 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { KubernetesVersion } from 'aws-cdk-lib/aws-eks';
 
 const gitUrl = 'https://github.com/aws-samples/eks-blueprints-workloads.git';
 
@@ -121,10 +122,11 @@ class CognitoIdpStack extends cdk.Stack {
         });
 
         // Add the domain to the user pool
-        const randomText = (Math.random() + 1).toString(36).substring(7);
+        // const randomText = (Math.random() + 1).toString(36).substring(7);
         const userPoolDomain = userPool.addDomain('CognitoDomain', {
             cognitoDomain: {
-                domainPrefix: `my-cdk-blueprint-${randomText}`,
+                // domainPrefix: `my-cdk-blueprint-${randomText}`,
+                domainPrefix: `my-cdk-blueprint-583tr`,
             },
         });
 
@@ -164,17 +166,30 @@ export class SecureIngressCognito extends cdk.Stack{
         );
 
         blueprints.HelmAddOn.validateHelmVersions = false;
+        
+        // const clusterProvider = new blueprints.GenericClusterProviderV2({
+        //     // if needed use this to register an auth role integrate with RBAC
+        //     mastersRole: blueprints.getResource(context => {
+        //         return new iam.Role(context.scope, 'AdminRole', { assumedBy: iam.Role.fromRoleArn(this, 'Admin', 'arn:aws:iam::857739166276:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_2c301af05e771840') });
+        //         // return new iam.Role(context.scope, 'AdminRole', { assumedBy: new iam.AccountRootPrincipal() });
+        //     }),
+        // });
+
 
         await blueprints.EksBlueprint.builder()
+            // .clusterProvider(clusterProvider)
             .account(process.env.CDK_DEFAULT_ACCOUNT)
             .region(process.env.CDK_DEFAULT_REGION)
             .version('auto')
+            // .version(KubernetesVersion.V1_34)
             .resourceProvider(GlobalResources.HostedZone, new LookupHostedZoneProvider(parentDomain))
             .resourceProvider(GlobalResources.Certificate, new blueprints.CreateCertificateProvider('secure-ingress-cert', `${subdomain}`, GlobalResources.HostedZone))
             .addOns(
                 new blueprints.AwsLoadBalancerControllerAddOn,
                 new blueprints.VpcCniAddOn(),
                 new blueprints.CoreDnsAddOn(),
+            
+
                 new KubecostAddOn(),
                 new blueprints.addons.EbsCsiDriverAddOn(),
                 new blueprints.ExternalDnsAddOn({
